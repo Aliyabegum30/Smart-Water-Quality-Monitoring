@@ -1,8 +1,6 @@
 
 import streamlit as st
 import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
 import joblib
 
 from pathlib import Path
@@ -21,9 +19,9 @@ from simulation import (
 )
 
 
-# --------------------------------------------------
+# ==================================================
 # 1. PAGE CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 st.set_page_config(
     page_title="Smart Water Monitoring",
@@ -32,9 +30,9 @@ st.set_page_config(
 )
 
 
-# --------------------------------------------------
+# ==================================================
 # 2. PATHS AND CONFIGURATION
-# --------------------------------------------------
+# ==================================================
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -45,15 +43,16 @@ DATA_PATH = BASE_DIR / "data" / "cleaned_water_dataset.csv"
 initialize_database()
 
 
-# --------------------------------------------------
+# ==================================================
 # 3. LOAD TRAINED MODELS
-# --------------------------------------------------
+# ==================================================
 
 @st.cache_resource
 def load_models():
+
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
-            f"Model not found: {MODEL_PATH}"
+            f"Water model not found: {MODEL_PATH}"
         )
 
     if not ANOMALY_PATH.exists():
@@ -67,24 +66,13 @@ def load_models():
     return water_model, anomaly_model
 
 
-try:
-    water_model, anomaly_model = load_models()
-
-except Exception as error:
-    st.error(f"Could not load the trained models: {error}")
-    st.info(
-        "Check your model paths and scikit-learn version. "
-        "Use the same compatible version used during training."
-    )
-    st.stop()
-
-
-# --------------------------------------------------
-# 4. LOAD DATASET
-# --------------------------------------------------
+# ==================================================
+# 4. LOAD DATASET ONLY WHEN REQUIRED
+# ==================================================
 
 @st.cache_data
 def load_dataset():
+
     if not DATA_PATH.exists():
         raise FileNotFoundError(
             f"Dataset not found: {DATA_PATH}"
@@ -92,7 +80,10 @@ def load_dataset():
 
     df = pd.read_csv(DATA_PATH)
 
-    missing = [col for col in FEATURES if col not in df.columns]
+    missing = [
+        col for col in FEATURES
+        if col not in df.columns
+    ]
 
     if missing:
         raise ValueError(
@@ -102,52 +93,77 @@ def load_dataset():
     return df
 
 
-try:
-    dataset = load_dataset()
+# ==================================================
+# 5. CACHE SIMULATION DATA
+# ==================================================
 
-except Exception as error:
-    st.error(f"Could not load the dataset: {error}")
-    st.stop()
+@st.cache_data
+def get_cached_simulation_data():
+
+    return load_simulation_data()
 
 
-# --------------------------------------------------
-# 5. PREDICTION FUNCTION
-# --------------------------------------------------
+# ==================================================
+# 6. PREDICTION FUNCTION
+# ==================================================
 
 def analyze_water(values):
+
+    water_model, anomaly_model = load_models()
 
     input_df = pd.DataFrame(
         [[values[feature] for feature in FEATURES]],
         columns=FEATURES
     )
 
-    prediction = int(water_model.predict(input_df)[0])
+    prediction = int(
+        water_model.predict(input_df)[0]
+    )
 
-    # Probability for the model's class 1, if supported.
     probability = 0.0
 
     if hasattr(water_model, "predict_proba"):
-        probabilities = water_model.predict_proba(input_df)[0]
+
+        probabilities = water_model.predict_proba(
+            input_df
+        )[0]
+
         classes = list(water_model.classes_)
 
         if 1 in classes:
-            probability = float(probabilities[classes.index(1)])
+            probability = float(
+                probabilities[classes.index(1)]
+            )
 
     anomaly_prediction = int(
         anomaly_model.predict(input_df)[0]
     )
 
     if prediction == 0:
-        alert = "Potentially Unsafe - Verification Required"
+
+        alert = (
+            "Potentially Unsafe - "
+            "Verification Required"
+        )
 
     elif anomaly_prediction == -1:
-        alert = "Unusual Reading - Investigation Required"
+
+        alert = (
+            "Unusual Reading - "
+            "Investigation Required"
+        )
 
     else:
-        alert = "No Model Alert - Testing Still Required"
+
+        alert = (
+            "No Model Alert - "
+            "Testing Still Required"
+        )
 
     anomaly_status = (
-        "Anomaly" if anomaly_prediction == -1 else "Normal"
+        "Anomaly"
+        if anomaly_prediction == -1
+        else "Normal"
     )
 
     return (
@@ -158,9 +174,9 @@ def analyze_water(values):
     )
 
 
-# --------------------------------------------------
-# 6. SAVE A READING
-# --------------------------------------------------
+# ==================================================
+# 7. SAVE A READING
+# ==================================================
 
 def process_reading(values):
 
@@ -187,38 +203,40 @@ def process_reading(values):
     )
 
 
-# --------------------------------------------------
-# 7. CUSTOM STYLING
-# --------------------------------------------------
+# ==================================================
+# 8. CUSTOM STYLING
+# ==================================================
 
 st.markdown("""
 <style>
-    .main {
-        background-color: #f5f8fc;
-    }
 
-    .block-container {
-        padding-top: 1.5rem;
-        padding-bottom: 2rem;
-    }
+.main {
+    background-color: #f5f8fc;
+}
 
-    .metric-card {
-        background: white;
-        padding: 18px;
-        border-radius: 12px;
-        border: 1px solid #e4eaf2;
-    }
+.block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+}
 
-    h1, h2, h3 {
-        color: #12345a;
-    }
+.metric-card {
+    background: white;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #e4eaf2;
+}
+
+h1, h2, h3 {
+    color: #12345a;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
 
-# --------------------------------------------------
-# 8. SIDEBAR
-# --------------------------------------------------
+# ==================================================
+# 9. SIDEBAR
+# ==================================================
 
 st.sidebar.title("💧 AquaGuard")
 
@@ -246,48 +264,69 @@ st.sidebar.info(
 )
 
 
-# --------------------------------------------------
-# 9. COMMON RESULT DISPLAY
-# --------------------------------------------------
+# ==================================================
+# 10. COMMON RESULT DISPLAY
+# ==================================================
 
 def show_result(result):
 
-    prediction, probability, anomaly_status, alert = result
+    (
+        prediction,
+        probability,
+        anomaly_status,
+        alert
+    ) = result
 
     st.subheader("Analysis Result")
 
     col1, col2, col3 = st.columns(3)
 
     with col1:
+
         if prediction == 1:
-            st.metric("Model Prediction", "Potable class")
+            st.metric(
+                "Model Prediction",
+                "Potable class"
+            )
         else:
-            st.metric("Model Prediction", "Non-potable class")
+            st.metric(
+                "Model Prediction",
+                "Non-potable class"
+            )
 
     with col2:
+
         st.metric(
             "Class 1 Probability",
             f"{probability * 100:.2f}%"
         )
 
     with col3:
-        st.metric("Anomaly Status", anomaly_status)
+
+        st.metric(
+            "Anomaly Status",
+            anomaly_status
+        )
 
     if prediction == 0 or anomaly_status == "Anomaly":
+
         st.warning(alert)
+
     else:
+
         st.success(alert)
 
     st.caption(
         "A model prediction is only a screening result. "
         "It does not certify drinking-water safety. "
-        "Laboratory testing and applicable standards are required."
+        "Laboratory testing and applicable standards "
+        "are required."
     )
 
 
-# --------------------------------------------------
-# 10. DASHBOARD
-# --------------------------------------------------
+# ==================================================
+# 11. DASHBOARD
+# ==================================================
 
 if page == "Dashboard":
 
@@ -303,6 +342,7 @@ if page == "Dashboard":
     total = len(readings)
 
     if total > 0:
+
         non_potable = int(
             (readings["predicted_potability"] == 0).sum()
         )
@@ -314,6 +354,7 @@ if page == "Dashboard":
         normal = total - anomalies
 
     else:
+
         non_potable = 0
         anomalies = 0
         normal = 0
@@ -321,28 +362,45 @@ if page == "Dashboard":
     c1, c2, c3, c4 = st.columns(4)
 
     c1.metric("Total Readings", total)
-    c2.metric("Potentially Non-potable", non_potable)
-    c3.metric("Anomalies Detected", anomalies)
-    c4.metric("Normal Anomaly Status", normal)
+
+    c2.metric(
+        "Potentially Non-potable",
+        non_potable
+    )
+
+    c3.metric(
+        "Anomalies Detected",
+        anomalies
+    )
+
+    c4.metric(
+        "Normal Anomaly Status",
+        normal
+    )
 
     st.divider()
 
     st.subheader("Recent Monitoring Records")
 
     if total > 0:
+
         st.dataframe(
             readings.head(10),
             use_container_width=True,
             hide_index=True
         )
 
-        chart_data = readings.copy()
+        chart_data = readings[
+            ["timestamp", "potable_probability"]
+        ].copy()
 
         chart_data["timestamp"] = pd.to_datetime(
             chart_data["timestamp"]
         )
 
-        chart_data = chart_data.sort_values("timestamp")
+        chart_data = chart_data.sort_values(
+            "timestamp"
+        )
 
         st.subheader("Monitoring Activity")
 
@@ -353,15 +411,16 @@ if page == "Dashboard":
         )
 
     else:
+
         st.info(
             "No monitoring records yet. Start with Manual "
             "Prediction or Live Simulation."
         )
 
 
-# --------------------------------------------------
-# 11. MANUAL PREDICTION
-# --------------------------------------------------
+# ==================================================
+# 12. MANUAL PREDICTION
+# ==================================================
 
 elif page == "Manual Prediction":
 
@@ -372,8 +431,19 @@ elif page == "Manual Prediction":
         "generate a model-based screening result."
     )
 
-    # Dataset medians provide sensible starting values.
-    defaults = dataset[FEATURES].median()
+    try:
+
+        dataset = load_dataset()
+
+        defaults = dataset[FEATURES].median()
+
+    except Exception as error:
+
+        st.error(
+            f"Could not load dataset: {error}"
+        )
+
+        st.stop()
 
     with st.form("manual_prediction_form"):
 
@@ -385,9 +455,14 @@ elif page == "Manual Prediction":
 
         for i, feature in enumerate(FEATURES):
 
-            target_col = [col1, col2, col3][i % 3]
+            target_col = [
+                col1,
+                col2,
+                col3
+            ][i % 3]
 
             with target_col:
+
                 values[feature] = st.number_input(
                     feature.replace("_", " ").title(),
                     value=float(defaults[feature]),
@@ -402,19 +477,25 @@ elif page == "Manual Prediction":
     if submitted:
 
         try:
+
             result = process_reading(values)
 
-            st.success("Reading analyzed and saved successfully.")
+            st.success(
+                "Reading analyzed and saved successfully."
+            )
 
             show_result(result)
 
         except Exception as error:
-            st.error(f"Prediction failed: {error}")
+
+            st.error(
+                f"Prediction failed: {error}"
+            )
 
 
-# --------------------------------------------------
-# 12. LIVE SIMULATION
-# --------------------------------------------------
+# ==================================================
+# 13. LIVE SIMULATION
+# ==================================================
 
 elif page == "Live Simulation":
 
@@ -426,12 +507,24 @@ elif page == "Live Simulation":
     )
 
     if "simulation_index" not in st.session_state:
+
         st.session_state.simulation_index = 0
 
     if "last_simulation_result" not in st.session_state:
+
         st.session_state.last_simulation_result = None
 
-    simulation_data = load_simulation_data()
+    try:
+
+        simulation_data = get_cached_simulation_data()
+
+    except Exception as error:
+
+        st.error(
+            f"Could not load simulation data: {error}"
+        )
+
+        st.stop()
 
     st.metric(
         "Available Simulation Readings",
@@ -446,25 +539,31 @@ elif page == "Live Simulation":
     col1, col2 = st.columns(2)
 
     with col1:
+
         process_button = st.button(
             "▶ Process Next Reading",
             use_container_width=True
         )
 
     with col2:
+
         reset_button = st.button(
             "↻ Reset Simulation",
             use_container_width=True
         )
 
     if reset_button:
+
         st.session_state.simulation_index = 0
+
         st.session_state.last_simulation_result = None
+
         st.rerun()
 
     if process_button:
 
         try:
+
             values, index = get_reading(
                 st.session_state.simulation_index
             )
@@ -480,15 +579,22 @@ elif page == "Live Simulation":
             st.session_state.simulation_index += 1
 
         except Exception as error:
-            st.error(f"Simulation error: {error}")
+
+            st.error(
+                f"Simulation error: {error}"
+            )
 
     if st.session_state.last_simulation_result is not None:
 
-        values, result, index = (
-            st.session_state.last_simulation_result
-        )
+        (
+            values,
+            result,
+            index
+        ) = st.session_state.last_simulation_result
 
-        st.subheader(f"Processed Reading #{index + 1}")
+        st.subheader(
+            f"Processed Reading #{index + 1}"
+        )
 
         st.dataframe(
             pd.DataFrame([values]),
@@ -499,9 +605,9 @@ elif page == "Live Simulation":
         show_result(result)
 
 
-# --------------------------------------------------
-# 13. ALERT MANAGEMENT
-# --------------------------------------------------
+# ==================================================
+# 14. ALERT MANAGEMENT
+# ==================================================
 
 elif page == "Alert Management":
 
@@ -520,7 +626,10 @@ elif page == "Alert Management":
             "No Model Alert - Testing Still Required"
         ]
 
-        st.metric("Total Alerts", len(alerts))
+        st.metric(
+            "Total Alerts",
+            len(alerts)
+        )
 
         if not alerts.empty:
 
@@ -538,7 +647,9 @@ elif page == "Alert Management":
                 hide_index=True
             )
 
-            csv = alerts.to_csv(index=False).encode("utf-8")
+            csv = alerts.to_csv(
+                index=False
+            ).encode("utf-8")
 
             st.download_button(
                 "Download Alert Records",
@@ -548,15 +659,18 @@ elif page == "Alert Management":
             )
 
         else:
-            st.success("No model alerts in stored readings.")
+
+            st.success(
+                "No model alerts in stored readings."
+            )
 
     st.divider()
 
     st.subheader("Database Management")
 
     confirm_clear = st.checkbox(
-        "I understand that clearing records permanently deletes "
-        "all saved monitoring readings."
+        "I understand that clearing records permanently "
+        "deletes all saved monitoring readings."
     )
 
     if st.button(
@@ -567,15 +681,19 @@ elif page == "Alert Management":
         clear_readings()
 
         st.session_state.simulation_index = 0
+
         st.session_state.last_simulation_result = None
 
-        st.success("Monitoring records cleared.")
+        st.success(
+            "Monitoring records cleared."
+        )
+
         st.rerun()
 
 
-# --------------------------------------------------
-# 14. HISTORICAL READINGS
-# --------------------------------------------------
+# ==================================================
+# 15. HISTORICAL READINGS
+# ==================================================
 
 elif page == "Historical Readings":
 
@@ -585,7 +703,9 @@ elif page == "Historical Readings":
 
     if readings.empty:
 
-        st.info("No historical readings available.")
+        st.info(
+            "No historical readings available."
+        )
 
     else:
 
@@ -600,7 +720,9 @@ elif page == "Historical Readings":
             hide_index=True
         )
 
-        csv = readings.to_csv(index=False).encode("utf-8")
+        csv = readings.to_csv(
+            index=False
+        ).encode("utf-8")
 
         st.download_button(
             "Download All Historical Readings",
@@ -610,23 +732,42 @@ elif page == "Historical Readings":
         )
 
 
-# --------------------------------------------------
-# 15. DATASET ANALYTICS
-# --------------------------------------------------
+# ==================================================
+# 16. DATASET ANALYTICS
+# ==================================================
 
 elif page == "Dataset Analytics":
 
     st.title("📊 Water Dataset Analytics")
 
     st.write(
-        "Explore the original cleaned dataset used "
-        "for model training and simulation."
+        "Explore the cleaned dataset used for model "
+        "training and simulation."
     )
+
+    try:
+
+        dataset = load_dataset()
+
+    except Exception as error:
+
+        st.error(
+            f"Could not load dataset: {error}"
+        )
+
+        st.stop()
 
     c1, c2, c3 = st.columns(3)
 
-    c1.metric("Dataset Rows", len(dataset))
-    c2.metric("Dataset Columns", len(dataset.columns))
+    c1.metric(
+        "Dataset Rows",
+        len(dataset)
+    )
+
+    c2.metric(
+        "Dataset Columns",
+        len(dataset.columns)
+    )
 
     if "Potability" in dataset.columns:
 
@@ -657,39 +798,64 @@ elif page == "Dataset Analytics":
         FEATURES
     )
 
-    fig, ax = plt.subplots(figsize=(9, 4))
+    selected_values = dataset[
+        selected_feature
+    ].dropna()
 
-    ax.hist(
-        dataset[selected_feature].dropna(),
-        bins=30
+    histogram = (
+        pd.cut(
+            selected_values,
+            bins=30
+        )
+        .value_counts()
+        .sort_index()
     )
 
-    ax.set_title(
-        f"Distribution of {selected_feature}"
+    histogram_df = histogram.rename(
+        "Frequency"
+    ).reset_index()
+
+    histogram_df["Range"] = (
+        histogram_df["index"].astype(str)
+        if "index" in histogram_df.columns
+        else histogram_df.iloc[:, 0].astype(str)
     )
 
-    ax.set_xlabel(selected_feature)
-    ax.set_ylabel("Frequency")
+    histogram_df = histogram_df[
+        ["Range", "Frequency"]
+    ]
 
-    st.pyplot(fig)
-    plt.close(fig)
+    st.bar_chart(
+        histogram_df.set_index("Range")
+    )
 
     if "Potability" in dataset.columns:
 
         st.subheader("Potability Distribution")
 
-        counts = dataset["Potability"].value_counts().sort_index()
+        counts = (
+            dataset["Potability"]
+            .value_counts()
+            .sort_index()
+        )
+
+        counts.index = counts.index.map(
+            {
+                0: "Non-potable",
+                1: "Potable"
+            }
+        )
 
         st.bar_chart(counts)
 
 
-# --------------------------------------------------
-# 16. FOOTER
-# --------------------------------------------------
+# ==================================================
+# 17. FOOTER
+# ==================================================
 
 st.divider()
 
 st.caption(
-    "Smart Water Quality Monitoring and Contamination Alerts | "
-    "Academic Machine Learning Prototype"
+    "Smart Water Quality Monitoring and Contamination "
+    "Alerts | Academic Machine Learning Prototype"
 )
