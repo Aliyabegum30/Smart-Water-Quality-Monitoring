@@ -1,0 +1,18 @@
+# AquaGuard theme (presentation only)
+[theme]
+base = "light"
+primaryColor = "#176B72"
+backgroundColor = "#F4F8FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#183247"
+borderColor = "#DCE6EE"
+baseRadius = "10px"
+buttonRadius = "10px"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#10243A"
+secondaryBackgroundColor = "#1A3550"
+textColor = "#E6EEF5"
+primaryColor = "#42B8A5"
+borderColor = "#2A4663"
